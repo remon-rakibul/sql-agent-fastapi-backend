@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: sql-agent-postgres
+    environment:
+      POSTGRES_USER: langchain
+      POSTGRES_PASSWORD: langchain
+      POSTGRES_DB: langchain
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langchain"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  sql-agent-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sql-agent-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://langchain:langchain@postgres:5432/langchain
+      - SQLITE_DB_PATH=/app/data/Chinook.db
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-in-production}
+      - RELOAD=false
+      - DEBUG=${DEBUG:-false}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./.env:/app/.env:ro
+    restart: unless-stopped
+    entrypoint: ["/app/docker-entrypoint.sh"]
+
+volumes:
+  postgres_data:
+
