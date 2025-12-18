@@ -8,6 +8,10 @@ sqlalchemy==2.0.44
 alembic==1.14.0
 psycopg-binary==3.2.12
 
+# MSSQL Database Support
+pyodbc==5.0.1
+pymssql==2.2.11
+
 # Authentication
 python-jose[cryptography]==3.3.0
 bcrypt==4.1.2

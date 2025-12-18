@@ -24,13 +24,44 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7  # Refresh tokens last 7 days
     
+    @staticmethod
+    def _is_connection_string(value: str) -> bool:
+        """Check if the value is a database connection string (URI).
+        
+        Args:
+            value: The value to check
+            
+        Returns:
+            True if it looks like a connection string, False if it's a file path
+        """
+        if not value:
+            return False
+        
+        # Common database URI schemes
+        connection_schemes = [
+            'mssql://', 'mssql+pyodbc://', 'mssql+pymssql://',
+            'postgresql://', 'postgresql+psycopg://', 'postgresql+psycopg2://', 'postgresql+psycopg3://', 'postgres://',
+            'mysql://', 'mysql+pymysql://', 'mysql+mysqldb://',
+            'oracle://', 'oracle+cx_oracle://',
+            'sqlite://', 'sqlite+pysqlite://'
+        ]
+        
+        value_lower = value.lower().strip()
+        return any(value_lower.startswith(scheme) for scheme in connection_schemes)
+    
     def __init__(self, **kwargs):
         """Initialize settings with validation."""
         super().__init__(**kwargs)
         
         # Auto-generate SQLITE_DB_URL from SQLITE_DB_PATH if not provided
         if self.SQLITE_DB_URL is None:
-            self.SQLITE_DB_URL = f"sqlite:///{self.SQLITE_DB_PATH}"
+            # Check if SQLITE_DB_PATH is a connection string or file path
+            if self._is_connection_string(self.SQLITE_DB_PATH):
+                # It's a connection string, use it directly
+                self.SQLITE_DB_URL = self.SQLITE_DB_PATH
+            else:
+                # It's a file path, generate SQLite URI
+                self.SQLITE_DB_URL = f"sqlite:///{self.SQLITE_DB_PATH}"
         
         # Use SECRET_KEY for refresh token if REFRESH_SECRET_KEY not provided
         if self.REFRESH_SECRET_KEY is None:

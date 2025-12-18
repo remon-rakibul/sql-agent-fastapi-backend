@@ -260,12 +260,84 @@ The Chinook database is automatically downloaded on first run. It contains:
 - Employees
 - Playlists
 
+### Connecting to Other Databases
+
+The `SQLITE_DB_PATH` environment variable supports both SQLite file paths and live database connection strings. Simply set it to a connection URI to connect to MSSQL, PostgreSQL, MySQL, or other databases.
+
+**SQLite File (default):**
+```bash
+SQLITE_DB_PATH=data/Chinook.db
+```
+
+**MSSQL Database:**
+```bash
+SQLITE_DB_PATH=mssql+pyodbc://username:password@server:1433/database?driver=ODBC+Driver+17+for+SQL+Server&TrustServerCertificate=yes
+```
+
+**Important: Password URL Encoding**
+If your password contains special characters (like `#`, `?`, `@`, `:`, `/`, etc.), you must URL-encode them:
+- `#` → `%23`
+- `?` → `%3F`
+- `@` → `%40`
+- `:` → `%3A`
+- `/` → `%2F`
+- `%` → `%25`
+
+**Example:** Password `Re#?Com#?25082025` becomes `Re%23%3FCom%23%3F25082025`
+
+You can use Python to encode your password:
+```python
+from urllib.parse import quote
+password = "Re#?Com#?25082025"
+encoded = quote(password, safe='')
+print(encoded)  # Re%23%3FCom%23%3F25082025
+```
+
+Or use the utility function from the codebase:
+```python
+from app.utils.db_uri import encode_password_for_uri, build_mssql_connection_string
+
+# Option 1: Encode password only
+encoded_password = encode_password_for_uri("Re#?Com#?25082025")
+
+# Option 2: Build complete connection string
+conn_str = build_mssql_connection_string(
+    username="sa",
+    password="Re#?Com#?25082025",  # Will be auto-encoded
+    server="server",
+    database="database"
+)
+```
+
+**PostgreSQL:**
+```bash
+SQLITE_DB_PATH=postgresql://username:password@localhost:5432/database
+```
+
+**MySQL:**
+```bash
+SQLITE_DB_PATH=mysql+pymysql://username:password@localhost:3306/database
+```
+
+**Note for MSSQL:** You may need to install ODBC drivers on Linux:
+```bash
+# Ubuntu/Debian
+curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add -
+curl https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list > /etc/apt/sources.list.d/mssql-release.list
+apt-get update
+ACCEPT_EULA=Y apt-get install -y msodbcsql18
+```
+
 ## Configuration
 
 Key environment variables:
 
 - `DATABASE_URL`: PostgreSQL connection string (for app metadata)
-- `SQLITE_DB_PATH`: Path to SQLite database file (default: Chinook.db)
+- `SQLITE_DB_PATH`: Path to SQLite database file OR connection string for live databases (default: Chinook.db)
+  - For SQLite: `data/Chinook.db` or `Chinook.db`
+  - For MSSQL: `mssql+pyodbc://user:pass@server:1433/db?driver=ODBC+Driver+17+for+SQL+Server`
+  - For PostgreSQL: `postgresql://user:pass@localhost:5432/db`
+  - For MySQL: `mysql+pymysql://user:pass@localhost:3306/db`
 - `OPENAI_API_KEY`: Your OpenAI API key
 - `SECRET_KEY`: JWT secret key for access tokens
 - `REFRESH_SECRET_KEY`: JWT secret key for refresh tokens (optional, defaults to SECRET_KEY)
